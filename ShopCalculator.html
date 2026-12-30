@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c0392b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小商店计算器">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23c0392b'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle'%3E%F0%9F%8F%AA%3C/text%3E%3C/svg%3E">
+<title>小商店计算器 · 记账利润+计划日程（免费）</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f2ec; color:#2b2118; }
+  .wrap { max-width:560px; margin:0 auto; padding:16px 14px 40px; }
+  header { background:linear-gradient(135deg,#c0392b,#e67e22); color:#fff; border-radius:18px; padding:20px 18px; }
+  header h1 { margin:0; font-size:24px; }
+  header p { margin:6px 0 0; font-size:14px; opacity:.92; }
+  .badge { display:inline-block; background:#fff; color:#c0392b; font-weight:700; border-radius:999px; padding:2px 10px; font-size:13px; margin-top:10px; }
+  .cards { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin-top:14px; }
+  .card { background:#fff; border-radius:14px; padding:12px 10px; text-align:center; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  .card .label { font-size:13px; color:#8a7a68; }
+  .card .num { font-size:20px; font-weight:800; margin-top:4px; word-break:break-all; }
+  .card .sub { font-size:12px; color:#8a7a68; margin-top:2px; }
+  .pos { color:#1e8e4f; } .neg { color:#c0392b; }
+  .wide { grid-column:1 / -1; }
+  section { background:#fff; border-radius:16px; padding:16px; margin-top:14px; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+  section h2 { margin:0 0 12px; font-size:17px; }
+  .toggle { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .toggle button { font-size:18px; font-weight:700; padding:14px; border-radius:12px; border:2px solid #e5ddd2; background:#faf7f2; color:#8a7a68; cursor:pointer; }
+  .toggle button.on-in { background:#1e8e4f; border-color:#1e8e4f; color:#fff; }
+  .toggle button.on-out { background:#c0392b; border-color:#c0392b; color:#fff; }
+  label { display:block; font-size:14px; color:#8a7a68; margin:14px 0 6px; }
+  input[type=number], input[type=date], input[type=text] { width:100%; font-size:20px; padding:13px; border:2px solid #e5ddd2; border-radius:12px; background:#fff; }
+  input[type=text] { font-size:16px; }
+  .date-row { display:grid; grid-template-columns:1fr 52px 1fr; gap:8px; align-items:end; }
+  .date-row label { margin-top:0; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { font-size:16px; padding:10px 16px; border-radius:999px; border:2px solid #e5ddd2; background:#faf7f2; cursor:pointer; }
+  .chip.on { background:#e67e22; border-color:#e67e22; color:#fff; font-weight:700; }
+  .bigbtn { width:100%; font-size:20px; font-weight:800; padding:16px; border:none; border-radius:14px; background:#c0392b; color:#fff; margin-top:18px; cursor:pointer; }
+  .bigbtn:active { opacity:.85; }
+  .rowbtns { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .rowbtns button { font-size:16px; font-weight:700; padding:13px 6px; border-radius:12px; border:2px solid #e67e22; background:#fff; color:#d35400; cursor:pointer; }
+  .hint { font-size:13px; color:#8a7a68; line-height:1.6; margin-top:10px; }
+  .bar-row { display:flex; align-items:center; gap:8px; margin:7px 0; font-size:13px; }
+  .bar-row .d { width:52px; color:#8a7a68; flex:none; }
+  .bar-track { flex:1; background:#f0e9df; border-radius:6px; height:18px; position:relative; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:6px; background:#1e8e4f; }
+  .bar-fill.neg { background:#c0392b; }
+  .bar-row .v { width:78px; text-align:right; flex:none; font-weight:700; }
+  .item { display:flex; align-items:center; gap:10px; padding:11px 0; border-bottom:1px solid #f0e9df; }
+  .item:last-child { border-bottom:none; }
+  .item .info { flex:1; min-width:0; }
+  .item .cat { font-weight:700; font-size:16px; }
+  .item .meta { font-size:13px; color:#8a7a68; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .amt { font-size:17px; font-weight:800; flex:none; }
+  .del { flex:none; border:none; background:#f5f2ec; color:#c0392b; font-size:14px; padding:8px 10px; border-radius:8px; cursor:pointer; }
+  .empty { text-align:center; color:#8a7a68; padding:18px 0; font-size:15px; }
+  .plan-item { display:flex; align-items:center; gap:12px; padding:12px 10px; border-bottom:1px solid #f0e9df; border-radius:10px; }
+  .plan-item:last-child { border-bottom:none; }
+  .plan-item input[type=checkbox] { width:26px; height:26px; flex:none; accent-color:#1e8e4f; }
+  .plan-item .info { flex:1; min-width:0; }
+  .plan-item .ptitle { font-weight:700; font-size:16px; }
+  .plan-item.done .ptitle { color:#a08d76; text-decoration:line-through; }
+  .plan-item.overdue { background:#fdf0ee; }
+  .plan-item.overdue .ptitle, .plan-item.overdue .meta { color:#c0392b; }
+  .tag { display:inline-block; font-size:12px; font-weight:700; border-radius:999px; padding:1px 8px; margin-left:6px; vertical-align:2px; }
+  .tag-today { background:#e67e22; color:#fff; }
+  .tag-over { background:#c0392b; color:#fff; }
+  .mobile-steps { margin:0; padding-left:22px; line-height:1.9; font-size:15px; }
+  footer { text-align:center; color:#a08d76; font-size:13px; margin-top:22px; line-height:1.7; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); background:#2b2118; color:#fff; padding:12px 20px; border-radius:999px; font-size:15px; opacity:0; pointer-events:none; transition:opacity .25s; z-index:9; max-width:90vw; text-align:center; }
+  .toast.show { opacity:.95; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🏪 小商店计算器</h1>
+    <p>记账利润 + 计划日程 · 数据只存在你手机里，不用注册</p>
+    <span class="badge">完整版 · 免费公开下载 · 人人可领</span>
+  </header>
+
+  <div class="cards">
+    <div class="card"><div class="label">今日利润</div><div class="num" id="todayProfit">¥0</div><div class="sub" id="todaySub"></div></div>
+    <div class="card"><div class="label">本周利润</div><div class="num" id="weekProfit">¥0</div><div class="sub" id="weekSub"></div></div>
+    <div class="card"><div class="label">本月利润</div><div class="num" id="monthProfit">¥0</div><div class="sub" id="monthSub"></div></div>
+    <div class="card"><div class="label">本月毛利率</div><div class="num" id="margin">—</div><div class="sub">（收入−进货）÷收入</div></div>
+    <div class="card wide"><div class="label">保本线 · 每天至少卖多少才不亏</div><div class="num" id="breakeven">—</div><div class="sub" id="breakevenSub">按近30天房租+水电+人工和毛利率估算</div></div>
+  </div>
+
+  <section>
+    <h2>✏️ 记一笔</h2>
+    <div class="toggle">
+      <button id="btnIn" type="button">＋ 收入</button>
+      <button id="btnOut" type="button">－ 支出</button>
+    </div>
+    <label for="amount">金额（元）</label>
+    <input id="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="例如 850">
+    <label>分类</label>
+    <div class="chips" id="chips"></div>
+    <label for="date">日期</label>
+    <input id="date" type="date">
+    <label for="note">备注（可不填）</label>
+    <input id="note" type="text" placeholder="例如：午市堂食 / 买面粉">
+    <button class="bigbtn" id="saveBtn" type="button">保存这一笔</button>
+  </section>
+
+
+  <section>
+    <h2>🗓️ 计划日程表</h2>
+    <label for="planTitle">事项</label>
+    <input id="planTitle" type="text" placeholder="例如：进货 / 交房租 / 盘点库存">
+    <div class="date-row" style="grid-template-columns:1fr 1fr;margin-top:4px">
+      <div><label for="planDate">日期</label><input id="planDate" type="date"></div>
+      <div><label for="planTime">时间（可不填）</label><input id="planTime" type="time" style="width:100%;font-size:18px;padding:12px;border:2px solid #e5ddd2;border-radius:12px;background:#fff"></div>
+    </div>
+    <label for="planNote">备注（可不填）</label>
+    <input id="planNote" type="text" placeholder="例如：带上进货单">
+    <button class="bigbtn" id="planAddBtn" type="button" style="background:#e67e22">添加计划</button>
+    <div class="toggle" style="margin-top:16px">
+      <button id="planViewToday" type="button">今日</button>
+      <button id="planViewWeek" type="button">本周</button>
+    </div>
+    <div id="planList" style="margin-top:8px"></div>
+    <div class="rowbtns">
+      <button id="planExportBtn" type="button">导出日程 CSV</button>
+      <button id="planClearDoneBtn" type="button">清除已完成</button>
+    </div>
+    <p class="hint">逾期未完成的事项会标红提醒。日程数据同样只存在本机浏览器里。</p>
+  </section>
+
+  <section>
+    <h2>📊 近 7 天每日利润</h2>
+    <div id="chart"></div>
+  </section>
+
+  <section>
+    <h2>🧾 最近记录</h2>
+    <div id="list"></div>
+    <div class="rowbtns">
+      <button id="exportBtn" type="button">导出 CSV 表格</button>
+      <button id="backupBtn" type="button">备份数据(JSON)</button>
+      <button id="importBtn" type="button">导入备份</button>
+      <button id="demoBtn" type="button">恢复面馆示例</button>
+      <button id="clearBtn" type="button">清空全部数据</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <p class="hint">导出 CSV 后可用 Excel / WPS 打开。备份包含账目和日程；换手机时在新手机点「导入备份」即可恢复。当前预置的是「巷口面馆」演示数据，正式记账前点「清空全部数据」即可。</p>
+  </section>
+
+  <section>
+    <h2>📱 手机下载使用</h2>
+    <ol class="mobile-steps">
+      <li>把「小商店计算器.html」下载并保存到手机。</li>
+      <li>用手机浏览器打开这个文件，不用安装、不用注册，离线也能用。</li>
+      <li>在浏览器菜单里选「添加到主屏幕」或「收藏」，以后点图标就能打开。</li>
+      <li>请固定用同一个浏览器打开同一个文件，数据才会一直保留；每月点一次「备份数据」更稳妥。</li>
+    </ol>
+    <p class="hint">如果在微信或小红书里点文件打不开，先保存到手机，再到文件管理器里选择用浏览器打开。</p>
+  </section>
+
+  <footer>免费工具 · 无广告 · 无需注册 · 离线可用<br>需要海报 / 文案 / 短视频，欢迎私信联系</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+var KEY = "xiaoshangjia-jizhang-v1";
+var CATS = {
+  "in": ["营业收入", "外卖收入", "其他收入"],
+  "out": ["进货", "房租", "水电", "人工", "其他"]
+};
+var FIXED = ["房租", "水电", "人工"];
+var state = { type: "in", cat: CATS["in"][0], entries: [] };
+
+function fmtDate(d) {
+  var m = d.getMonth() + 1, day = d.getDate();
+  return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+}
+function todayStr() { return fmtDate(new Date()); }
+function addDays(base, n) { var d = new Date(base); d.setDate(d.getDate() + n); return d; }
+function money(n) {
+  var sign = n < 0 ? "-¥" : "¥";
+  return sign + Math.abs(n).toLocaleString("zh-CN", { maximumFractionDigits: 2 });
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function toast(msg) {
+  var t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(function () { t.classList.remove("show"); }, 2200);
+}
+
+function demoData() {
+  // 巷口面馆演示：近14天营业，含进货与固定支出
+  var rows = [], now = new Date();
+  var sales = [820, 760, 910, 1040, 1180, 1260, 980, 840, 790, 930, 1090, 1210, 1150, 880];
+  for (var i = 13; i >= 0; i--) {
+    var d = fmtDate(addDays(now, -i)), s = sales[13 - i];
+    rows.push({ id: uid() + i + "a", type: "in", cat: "营业收入", amount: Math.round(s * 0.72), date: d, note: "堂食（演示）" });
+    rows.push({ id: uid() + i + "b", type: "in", cat: "外卖收入", amount: s - Math.round(s * 0.72), date: d, note: "外卖平台（演示）" });
+    if (i % 2 === 0) rows.push({ id: uid() + i + "c", type: "out", cat: "进货", amount: Math.round(s * 0.62), date: d, note: "面粉/牛肉/蔬菜（演示）" });
+  }
+  var m1 = fmtDate(addDays(now, -12));
+  rows.push({ id: uid() + "r", type: "out", cat: "房租", amount: 4500, date: m1, note: "月租（演示）" });
+  rows.push({ id: uid() + "w", type: "out", cat: "水电", amount: 620, date: fmtDate(addDays(now, -9)), note: "水电费（演示）" });
+  rows.push({ id: uid() + "p", type: "out", cat: "人工", amount: 3800, date: fmtDate(addDays(now, -5)), note: "帮工工资（演示）" });
+  rows.push({ id: uid() + "o", type: "out", cat: "其他", amount: 180, date: fmtDate(addDays(now, -3)), note: "打包盒（演示）" });
+  return rows;
+}
+
+function load() {
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) { state.entries = JSON.parse(raw) || []; return; }
+  } catch (e) { /* localStorage 不可用时用内存 */ }
+  state.entries = demoData();
+  save();
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state.entries)); } catch (e) {}
+}
+
+function sumRange(fromStr, toStr) {
+  var inc = 0, out = 0, goods = 0;
+  state.entries.forEach(function (e) {
+    if (e.date < fromStr || e.date > toStr) return;
+    if (e.type === "in") inc += e.amount;
+    else { out += e.amount; if (e.cat === "进货") goods += e.amount; }
+  });
+  return { inc: inc, out: out, profit: inc - out, goods: goods };
+}
+
+function render() {
+  var now = new Date(), today = todayStr();
+  var dow = (now.getDay() + 6) % 7; // 周一为一周开始
+  var weekFrom = fmtDate(addDays(now, -dow));
+  var monthFrom = today.slice(0, 8) + "01";
+
+  [["today", sumRange(today, today)], ["week", sumRange(weekFrom, today)], ["month", sumRange(monthFrom, today)]].forEach(function (pair) {
+    var el = document.getElementById(pair[0] + "Profit");
+    el.textContent = money(pair[1].profit);
+    el.className = "num " + (pair[1].profit >= 0 ? "pos" : "neg");
+    document.getElementById(pair[0] + "Sub").textContent = "收 " + money(pair[1].inc) + " · 支 " + money(pair[1].out);
+  });
+
+  var month = sumRange(monthFrom, today);
+  var margin = month.inc > 0 ? (month.inc - month.goods) / month.inc : null;
+  document.getElementById("margin").textContent = margin === null ? "—" : (margin * 100).toFixed(1) + "%";
+
+  // 保本线：近30天固定支出摊到每天 ÷ 近30天毛利率
+  var from30 = fmtDate(addDays(now, -29));
+  var r30 = sumRange(from30, today);
+  var fixed = 0;
+  state.entries.forEach(function (e) {
+    if (e.type === "out" && FIXED.indexOf(e.cat) >= 0 && e.date >= from30 && e.date <= today) fixed += e.amount;
+  });
+  var margin30 = r30.inc > 0 ? (r30.inc - r30.goods) / r30.inc : null;
+  var beEl = document.getElementById("breakeven"), beSub = document.getElementById("breakevenSub");
+  if (margin30 !== null && margin30 > 0 && fixed > 0) {
+    beEl.textContent = money(Math.ceil(fixed / 30 / margin30)) + " / 天";
+    beSub.textContent = "每天营业额达到这个数，基本覆盖房租水电人工和进货成本";
+  } else {
+    beEl.textContent = "数据不够";
+    beSub.textContent = "记上房租/水电/人工和进货后，这里会自动算保本线";
+  }
+
+  // 近7天柱状
+  var days = [], maxAbs = 1;
+  for (var i = 6; i >= 0; i--) {
+    var ds = fmtDate(addDays(now, -i));
+    var p = sumRange(ds, ds).profit;
+    days.push({ ds: ds, p: p });
+    if (Math.abs(p) > maxAbs) maxAbs = Math.abs(p);
+  }
+  document.getElementById("chart").innerHTML = days.map(function (d) {
+    var pct = Math.max(2, Math.round(Math.abs(d.p) / maxAbs * 100));
+    return '<div class="bar-row"><span class="d">' + d.ds.slice(5) + '</span>' +
+      '<div class="bar-track"><div class="bar-fill' + (d.p < 0 ? " neg" : "") + '" style="width:' + pct + '%"></div></div>' +
+      '<span class="v ' + (d.p >= 0 ? "pos" : "neg") + '">' + money(d.p) + "</span></div>";
+  }).join("");
+
+  // 最近记录（按日期倒序，最多30条）
+  var sorted = state.entries.slice().sort(function (a, b) {
+    return a.date === b.date ? (a.id < b.id ? 1 : -1) : (a.date < b.date ? 1 : -1);
+  }).slice(0, 30);
+  var list = document.getElementById("list");
+  if (!sorted.length) { list.innerHTML = '<div class="empty">还没有记录，在上面记第一笔吧</div>'; return; }
+  list.innerHTML = sorted.map(function (e) {
+    return '<div class="item"><div class="info"><div class="cat">' + esc(e.cat) + '</div>' +
+      '<div class="meta">' + e.date + (e.note ? " · " + esc(e.note) : "") + '</div></div>' +
+      '<div class="amt ' + (e.type === "in" ? "pos" : "neg") + '">' + (e.type === "in" ? "+" : "−") + money(e.amount).replace("¥", "¥") + "</div>" +
+      '<button class="del" data-id="' + e.id + '" type="button">删除</button></div>';
+  }).join("");
+  Array.prototype.forEach.call(list.querySelectorAll(".del"), function (btn) {
+    btn.addEventListener("click", function () {
+      state.entries = state.entries.filter(function (e) { return e.id !== btn.getAttribute("data-id"); });
+      save(); render(); toast("已删除");
+    });
+  });
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+function renderChips() {
+  var box = document.getElementById("chips");
+  box.innerHTML = CATS[state.type].map(function (c) {
+    return '<button type="button" class="chip' + (c === state.cat ? " on" : "") + '" data-cat="' + c + '">' + c + "</button>";
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll(".chip"), function (chip) {
+    chip.addEventListener("click", function () { state.cat = chip.getAttribute("data-cat"); renderChips(); });
+  });
+  document.getElementById("btnIn").className = state.type === "in" ? "on-in" : "";
+  document.getElementById("btnOut").className = state.type === "out" ? "on-out" : "";
+}
+function setType(t) { state.type = t; state.cat = CATS[t][0]; renderChips(); }
+
+function download(name, content, mime) {
+  var blob = new Blob([content], { type: mime });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+
+document.getElementById("btnIn").addEventListener("click", function () { setType("in"); });
+document.getElementById("btnOut").addEventListener("click", function () { setType("out"); });
+document.getElementById("saveBtn").addEventListener("click", function () {
+  var amount = parseFloat(document.getElementById("amount").value);
+  var date = document.getElementById("date").value || todayStr();
+  var note = document.getElementById("note").value.trim();
+  if (!amount || amount <= 0) { toast("请先填金额"); return; }
+  state.entries.push({ id: uid(), type: state.type, cat: state.cat, amount: Math.round(amount * 100) / 100, date: date, note: note });
+  save(); render();
+  document.getElementById("amount").value = "";
+  document.getElementById("note").value = "";
+  toast("记好了 ✓");
+});
+document.getElementById("exportBtn").addEventListener("click", function () {
+  if (!state.entries.length) { toast("还没有数据可导出"); return; }
+  var rows = [["日期", "类型", "分类", "金额(元)", "备注"]];
+  state.entries.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (e) {
+    rows.push([e.date, e.type === "in" ? "收入" : "支出", e.cat, e.amount, e.note || ""]);
+  });
+  var csv = "﻿" + rows.map(function (r) {
+    return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(",");
+  }).join("\r\n");
+  download("小商店计算器记账-" + todayStr() + ".csv", csv, "text/csv;charset=utf-8");
+  toast("CSV 已导出");
+});
+document.getElementById("backupBtn").addEventListener("click", function () {
+  var backup = {
+    app: "小商店计算器", version: 3, exportedAt: new Date().toISOString(),
+    entries: state.entries,
+    plans: (typeof planState !== "undefined" ? planState.plans : [])
+  };
+  download("小商店计算器备份-" + todayStr() + ".json", JSON.stringify(backup, null, 2), "application/json");
+  toast("备份文件已导出");
+});
+document.getElementById("importBtn").addEventListener("click", function () {
+  document.getElementById("importFile").click();
+});
+document.getElementById("importFile").addEventListener("change", function (event) {
+  var file = event.target.files && event.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    try {
+      var data = JSON.parse(String(reader.result || ""));
+      var entries = Array.isArray(data) ? data : data.entries;
+      if (!Array.isArray(entries)) throw new Error("bad backup");
+      if (!confirm("导入备份会覆盖当前账目和日程，确定继续吗？")) return;
+      state.entries = entries.filter(function (e) {
+        return e && (e.type === "in" || e.type === "out") && isFinite(parseFloat(e.amount)) && e.date;
+      }).map(function (e) {
+        return { id: e.id || uid(), type: e.type, cat: e.cat || "其他", amount: Math.abs(parseFloat(e.amount)), date: String(e.date), note: e.note || "" };
+      });
+      save(); render();
+      if (!Array.isArray(data) && Array.isArray(data.plans) && typeof planState !== "undefined") {
+        planState.plans = data.plans.filter(function (x) { return x && x.title && x.date; }).map(function (x) {
+          return { id: x.id || uid(), title: String(x.title), date: String(x.date), time: x.time || "", note: x.note || "", done: !!x.done };
+        });
+        planSave(); planRender();
+      }
+      toast("备份已导入 ✓");
+    } catch (err) {
+      toast("这个文件不是有效的备份");
+    } finally {
+      event.target.value = "";
+    }
+  };
+  reader.readAsText(file);
+});
+document.getElementById("demoBtn").addEventListener("click", function () {
+  if (!confirm("恢复面馆演示数据会覆盖当前记录，确定吗？")) return;
+  state.entries = demoData(); save(); render(); toast("已恢复演示数据");
+});
+document.getElementById("clearBtn").addEventListener("click", function () {
+  if (!confirm("清空全部记录？建议先导出备份。确定清空吗？")) return;
+  state.entries = []; save(); render(); toast("已清空，可以开始记自己的账了");
+});
+
+// ===== 计划日程表 =====
+var PLAN_KEY = "xiaoshangjia-plans-v1";
+var planState = { view: "today", plans: [] };
+function planDemo() {
+  var now = new Date();
+  return [
+    { id: uid() + "d1", title: "对账外卖平台（演示）", date: fmtDate(addDays(now, -1)), time: "21:30", note: "核对昨日外卖收入", done: false },
+    { id: uid() + "d2", title: "早上进货：面粉、牛肉（演示）", date: todayStr(), time: "07:00", note: "带进货单", done: true },
+    { id: uid() + "d3", title: "备料 + 检查打包盒库存（演示）", date: todayStr(), time: "10:30", note: "", done: false },
+    { id: uid() + "d4", title: "交房租（演示）", date: fmtDate(addDays(now, 1)), time: "09:00", note: "月租 4500", done: false },
+    { id: uid() + "d5", title: "盘点库存（演示）", date: fmtDate(addDays(now, 3)), time: "20:00", note: "", done: false }
+  ];
+}
+function planLoad() {
+  try {
+    var raw = localStorage.getItem(PLAN_KEY);
+    if (raw) { planState.plans = JSON.parse(raw) || []; return; }
+  } catch (e) {}
+  planState.plans = planDemo();
+  planSave();
+}
+function planSave() {
+  try { localStorage.setItem(PLAN_KEY, JSON.stringify(planState.plans)); } catch (e) {}
+}
+function planRender() {
+  var now = new Date(), today = todayStr();
+  var dow = (now.getDay() + 6) % 7;
+  var weekFrom = fmtDate(addDays(now, -dow)), weekTo = fmtDate(addDays(now, 6 - dow));
+  document.getElementById("planViewToday").className = planState.view === "today" ? "on-out" : "";
+  document.getElementById("planViewWeek").className = planState.view === "week" ? "on-out" : "";
+  var items = planState.plans.filter(function (p) {
+    if (planState.view === "today") return p.date <= today; // 今日 + 逾期未完成都显示
+    return p.date >= weekFrom && p.date <= weekTo;
+  }).sort(function (a, b) {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    var ka = a.date + " " + (a.time || "99:99"), kb = b.date + " " + (b.time || "99:99");
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
+  var box = document.getElementById("planList");
+  if (!items.length) {
+    box.innerHTML = '<div class="empty">' + (planState.view === "today" ? "今天没有计划，添加一件吧" : "本周没有计划") + "</div>";
+    return;
+  }
+  box.innerHTML = items.map(function (p) {
+    var overdue = !p.done && p.date < today;
+    var tag = overdue ? '<span class="tag tag-over">逾期</span>' :
+      (p.date === today ? '<span class="tag tag-today">今天</span>' : "");
+    return '<div class="plan-item' + (p.done ? " done" : "") + (overdue ? " overdue" : "") + '">' +
+      '<input type="checkbox" data-id="' + p.id + '"' + (p.done ? " checked" : "") + ">" +
+      '<div class="info"><div class="ptitle">' + esc(p.title) + tag + "</div>" +
+      '<div class="meta" style="font-size:13px;color:#8a7a68">' + p.date + (p.time ? " " + p.time : "") +
+      (p.note ? " · " + esc(p.note) : "") + "</div></div>" +
+      '<button class="del" data-del="' + p.id + '" type="button">删除</button></div>';
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll("input[type=checkbox]"), function (cb) {
+    cb.addEventListener("change", function () {
+      planState.plans.forEach(function (p) { if (p.id === cb.getAttribute("data-id")) p.done = cb.checked; });
+      planSave(); planRender();
+      if (cb.checked) toast("完成一件 ✓");
+    });
+  });
+  Array.prototype.forEach.call(box.querySelectorAll("[data-del]"), function (btn) {
+    btn.addEventListener("click", function () {
+      planState.plans = planState.plans.filter(function (p) { return p.id !== btn.getAttribute("data-del"); });
+      planSave(); planRender(); toast("已删除");
+    });
+  });
+}
+document.getElementById("planAddBtn").addEventListener("click", function () {
+  var title = document.getElementById("planTitle").value.trim();
+  if (!title) { toast("请先填事项"); return; }
+  planState.plans.push({
+    id: uid(), title: title,
+    date: document.getElementById("planDate").value || todayStr(),
+    time: document.getElementById("planTime").value || "",
+    note: document.getElementById("planNote").value.trim(), done: false
+  });
+  planSave(); planRender();
+  document.getElementById("planTitle").value = "";
+  document.getElementById("planNote").value = "";
+  toast("计划已添加 ✓");
+});
+document.getElementById("planViewToday").addEventListener("click", function () { planState.view = "today"; planRender(); });
+document.getElementById("planViewWeek").addEventListener("click", function () { planState.view = "week"; planRender(); });
+document.getElementById("planExportBtn").addEventListener("click", function () {
+  if (!planState.plans.length) { toast("还没有日程可导出"); return; }
+  var rows = [["日期", "时间", "事项", "备注", "状态"]];
+  planState.plans.slice().sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; }).forEach(function (p) {
+    rows.push([p.date, p.time || "", p.title, p.note || "", p.done ? "已完成" : "未完成"]);
+  });
+  var csv = "﻿" + rows.map(function (r) {
+    return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(",");
+  }).join("\r\n");
+  download("计划日程-" + todayStr() + ".csv", csv, "text/csv;charset=utf-8");
+  toast("日程 CSV 已导出");
+});
+document.getElementById("planClearDoneBtn").addEventListener("click", function () {
+  var before = planState.plans.length;
+  planState.plans = planState.plans.filter(function (p) { return !p.done; });
+  planSave(); planRender();
+  toast(before === planState.plans.length ? "没有已完成的计划" : "已清除已完成计划");
+});
+
+document.getElementById("date").value = todayStr();
+document.getElementById("planDate").value = todayStr();
+load();
+renderChips();
+render();
+planLoad();
+planRender();
+</script>
+</body>
+</html>

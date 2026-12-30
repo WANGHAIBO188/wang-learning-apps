@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>拍照看营养</title>
+<!--
+  拍照看营养 1.2：面向健身、减脂、控糖和日常健康人群，大字简单操作。
+  拍照后调用智谱视觉模型（glm-4.6v-flash，失败降级 glm-4v-flash）自动识别食物，
+  映射本地 FOODS 食物库算卡路里/蛋白质/升糖指数；无钥匙、断网或识别失败时手动点选备用。
+  API Key 由用户填入、只存本机 localStorage，代码内不内置任何钥匙。
+-->
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:#fff8ec;color:#263238;font-size:19px;line-height:1.5}
+.wrap{max-width:560px;margin:0 auto;padding:10px 14px 32px}
+h1{font-size:30px;margin:2px 0 0;text-align:center;color:#e65100}
+.sub{text-align:center;font-size:17px;color:#6d4c41;margin:0 0 8px}
+.card{background:#fff;border:2px solid #ffe0b2;border-radius:20px;padding:14px 16px;margin:10px 0;box-shadow:0 2px 8px rgba(230,81,0,.08)}
+.card h2{font-size:25px;margin:0 0 12px;color:#bf360c}
+.bigbtn{display:block;width:100%;padding:20px 12px;font-size:25px;font-weight:700;border:none;border-radius:18px;background:#ef6c00;color:#fff;margin:12px 0;cursor:pointer}
+.bigbtn.green{background:#2e7d32}.bigbtn.blue{background:#1565c0}.bigbtn.gray{background:#eceff1;color:#37474f}
+.bigbtn:active{opacity:.85}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.choice{padding:18px 6px;font-size:23px;font-weight:700;border:3px solid #ffcc80;border-radius:16px;background:#fff;color:#4e342e;cursor:pointer;text-align:center}
+.choice.on{background:#ef6c00;color:#fff;border-color:#ef6c00}
+label.q{display:block;font-size:23px;font-weight:700;margin:18px 0 8px}
+input.num{width:100%;font-size:32px;font-weight:700;text-align:center;padding:14px;border:3px solid #ffcc80;border-radius:16px;background:#fffde7}
+.hint{font-size:18px;color:#795548;text-align:center;margin-top:6px}
+.kpi{display:flex;gap:10px;text-align:center}
+.kpi>div{flex:1;background:#fff3e0;border-radius:16px;padding:12px 4px}
+.kpi .n{font-size:34px;font-weight:800;color:#e65100;line-height:1.15}
+.kpi .t{font-size:18px;color:#6d4c41}
+table.ref{width:100%;border-collapse:collapse;font-size:19px}
+table.ref td{padding:8px 6px;border-bottom:1px solid #ffe0b2}
+table.ref td:last-child{text-align:right;font-weight:700}
+.bar{height:30px;background:#eceff1;border-radius:15px;overflow:hidden;margin:8px 0}
+.bar>i{display:block;height:100%;background:#43a047;border-radius:15px}
+.bar.over>i{background:#e53935}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tab{flex:1;min-width:88px;padding:14px 2px;font-size:21px;font-weight:700;border:3px solid #a5d6a7;border-radius:14px;background:#fff;color:#2e7d32;cursor:pointer}
+.tab.on{background:#2e7d32;color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.food{padding:14px 8px;border:3px solid #ffe0b2;border-radius:16px;background:#fff;text-align:center;cursor:pointer;font-size:22px;font-weight:700}
+.food .e{font-size:40px;display:block}
+.food .m{font-size:17px;color:#795548;font-weight:400}
+.food.on{border-color:#ef6c00;background:#fff3e0}
+.sel{border:2px solid #ffcc80;border-radius:16px;padding:12px;margin:10px 0;background:#fffde7}
+.sel .nm{font-size:24px;font-weight:800}
+.port{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.port button{flex:1;min-width:96px;padding:14px 4px;font-size:20px;font-weight:700;border:3px solid #90caf9;border-radius:14px;background:#fff;color:#1565c0;cursor:pointer}
+.port button.on{background:#1565c0;color:#fff}
+.nut{font-size:21px}.nut b{font-size:27px;color:#e65100}
+.gi{display:inline-block;padding:3px 14px;border-radius:999px;color:#fff;font-weight:800;font-size:20px}
+.gi.low{background:#43a047}.gi.mid{background:#fb8c00}.gi.high{background:#e53935}
+.warn{background:#ffebee;border:2px solid #ef9a9a;border-radius:16px;padding:12px 14px;font-size:20px;color:#b71c1c;margin:10px 0}
+.meal{border:2px solid #c8e6c9;border-radius:16px;padding:12px;margin:12px 0;background:#f1f8e9}
+.meal img{width:100%;max-height:220px;object-fit:cover;border-radius:12px}
+.meal .hd{font-size:24px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
+.del{font-size:19px;padding:10px 16px;border:none;border-radius:12px;background:#ffcdd2;color:#b71c1c;font-weight:700;cursor:pointer}
+.item{font-size:20px;padding:6px 0;border-bottom:1px dashed #c8e6c9}
+#photoPreview{width:100%;border-radius:16px;display:none;margin-top:10px}
+.foot{font-size:16px;color:#8d6e63;text-align:center;margin-top:24px;line-height:1.7}
+.hidden{display:none!important}
+.status{border:2px solid #90caf9;background:#e3f2fd;border-radius:16px;padding:14px;font-size:21px;font-weight:700;color:#0d47a1;margin:12px 0;text-align:center}
+.status.ok{border-color:#a5d6a7;background:#e8f5e9;color:#1b5e20}
+.status.err{border-color:#ffcc80;background:#fff3e0;color:#e65100}
+.spin{display:inline-block;width:22px;height:22px;border:4px solid #90caf9;border-top-color:#1565c0;border-radius:50%;vertical-align:-4px;margin-right:10px;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.tag{display:inline-block;font-size:16px;font-weight:700;background:#e8f5e9;color:#2e7d32;border-radius:999px;padding:2px 12px;margin-left:10px;vertical-align:3px}
+.adjust{display:flex;gap:8px;margin:10px 0}
+.adjust button{flex:1;padding:14px 4px;font-size:20px;font-weight:700;border:3px solid #ffcc80;border-radius:14px;background:#fff;color:#e65100;cursor:pointer}
+.adjust button.del2{border-color:#ffcdd2;color:#b71c1c;flex:0.7}
+input.key{width:100%;font-size:20px;padding:16px;border:3px solid #90caf9;border-radius:16px;background:#f5faff}
+details.fold{margin:10px 0}
+details.fold>summary{list-style:none;cursor:pointer;text-align:center;font-size:19px;font-weight:700;color:#6d4c41;padding:14px;border:2px dashed #ffcc80;border-radius:16px;background:#fff}
+details.fold>summary::-webkit-details-marker{display:none}
+.subsec{padding:6px 2px 2px}
+.subsec h2{font-size:23px;margin:14px 0 10px;color:#bf360c}
+.smallbtn{display:block;width:100%;padding:13px;font-size:20px;font-weight:700;border:3px solid #90caf9;border-radius:16px;background:#fff;color:#1565c0;margin:8px 0;cursor:pointer}
+#cameraBtn{font-size:30px;padding:24px 12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>📷 拍照看营养</h1>
+<p class="sub">健身 · 减脂 · 控糖 · 拍一餐看营养</p>
+
+<!-- 首次填写身材 -->
+<section id="profileSec" class="card hidden">
+<h2>先填一下你的身材</h2>
+<label class="q">你是？</label>
+<div class="row" id="sexRow">
+<button class="choice" data-v="male">👨 男</button>
+<button class="choice" data-v="female">👩 女</button>
+</div>
+<label class="q">年龄（岁）</label>
+<input class="num" id="inAge" type="number" inputmode="numeric" placeholder="例如 28">
+<label class="q">身高（厘米）</label>
+<input class="num" id="inHeight" type="number" inputmode="numeric" placeholder="例如 170">
+<label class="q">体重（公斤）</label>
+<input class="num" id="inWeight" type="number" inputmode="decimal" placeholder="例如 65">
+<div class="hint" id="jinHint">1 公斤 = 2 斤</div>
+<label class="q">平时活动多吗？</label>
+<div id="actCol">
+<button class="choice" data-v="1.2" style="width:100%;margin:6px 0">🪑 很少动，久坐办公</button>
+<button class="choice" data-v="1.375" style="width:100%;margin:6px 0">🚶 日常活动、散步</button>
+<button class="choice" data-v="1.55" style="width:100%;margin:6px 0">🏋️ 经常健身、运动</button>
+</div>
+<label class="q">你的目标是？</label>
+<div class="row" id="goalRow">
+<button class="choice" data-v="lose">🔥 减脂</button>
+<button class="choice" data-v="keep">⚖️ 保持</button>
+<button class="choice" data-v="gain">💪 增肌</button>
+</div>
+<button class="bigbtn green" id="saveProfile">✅ 算一算我每天要吃多少</button>
+<div class="hint">只填这一次，以后打开不用再填</div>
+</section>
+
+<!-- 今日进度 -->
+<section id="todaySec" class="card hidden">
+<h2>📅 今天</h2>
+<div class="nut">💪 蛋白质 <b id="todayProtein">0</b> / <span id="todayProteinGoal">0</span> 克 <span id="proteinPct" style="font-weight:800;color:#2e7d32"></span></div>
+<div class="bar" id="proteinBar"><i style="width:0%"></i></div>
+<div class="nut">🔥 热量 <b id="todayKcal">0</b> / <span id="todayKcalGoal">0</span> 千卡</div>
+<div class="bar" id="kcalBar"><i style="width:0%"></i></div>
+<p class="nut" id="remainLine" style="text-align:center;font-weight:700"></p>
+<div id="todayMeals"></div>
+</section>
+<!-- 拍照识别 -->
+<section id="addSec" class="card hidden">
+<button class="bigbtn" id="cameraBtn">📷 拍照记一餐</button>
+<button class="smallbtn" id="galleryBtn">🖼️ 从相册选照片</button>
+<input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden">
+<input type="file" id="galleryInput" accept="image/*" class="hidden">
+<img id="photoPreview" alt="这一餐的照片">
+<div id="aiStatus" class="status hidden"></div>
+<label class="q">这是哪一餐？</label>
+<div class="row" id="mealRow">
+<button class="choice" data-v="早餐">早餐</button>
+<button class="choice" data-v="午餐">午餐</button>
+<button class="choice" data-v="晚餐">晚餐</button>
+<button class="choice" data-v="加餐">加餐</button>
+</div>
+<details class="fold" id="manualBox"><summary>没认全？手动补加食物</summary>
+<div class="tabs" id="catTabs" style="margin-top:12px"></div>
+<div class="grid" id="foodGrid"></div>
+</details>
+<div id="selectedBox"></div>
+<div id="mealWarn"></div>
+<p class="nut" id="mealTotal" style="text-align:center;font-weight:800"></p>
+<button class="bigbtn green" id="addMealBtn">✅ 记到今天</button>
+</section>
+<!-- 设置（低频功能折叠） -->
+<details class="fold hidden" id="settingsSec"><summary>⚙️ 设置（钥匙 · 身材 · 导出）</summary>
+<div class="card">
+<!-- 每日目标 -->
+<section id="targetSec" class="subsec">
+<h2>🎯 你每天的目标</h2>
+<div class="kpi">
+<div><div class="n" id="tKcal">-</div><div class="t">能量（千卡）</div></div>
+<div><div class="n" id="tProtein">-</div><div class="t">蛋白质（克）</div></div>
+<div><div class="n" id="tWater">-</div><div class="t">喝水（毫升）</div></div>
+</div>
+<p class="nut" id="goalLine" style="text-align:center;font-weight:800"></p>
+<p class="nut" id="bmiLine" style="text-align:center"></p>
+<table class="ref" id="refTable"></table>
+<p class="hint">维生素和矿物质是每天参考量，正常吃饭、菜样多一点，一般就够了</p>
+<button class="bigbtn gray" id="editProfile">✏️ 修改身材资料</button>
+</section>
+<!-- 识别钥匙 -->
+<section id="keySec" class="subsec">
+<h2>🔑 识别钥匙</h2>
+<p class="nut" id="keyStatus" style="text-align:center;font-weight:700"></p>
+<input class="key" id="keyInput" type="text" autocomplete="off" placeholder="把智谱 API Key 粘贴到这里">
+<button class="bigbtn blue" id="saveKeyBtn">保存钥匙</button>
+<button class="bigbtn gray" id="clearKeyBtn" style="display:none">清除钥匙</button>
+<p class="hint">钥匙只存在这台手机里，识别时照片会发送到智谱。</p>
+</section>
+<div class="row">
+<button class="bigbtn blue" id="exportBtn">📤 导出今天记录</button>
+<button class="bigbtn gray" id="clearBtn">🗑️ 清空今天</button>
+</div>
+</div>
+</details>
+
+
+
+
+<p class="foot">营养为估算值。有糖尿病、肾病或正在服药，请先问医生。<br>
+只做饮食记录参考，不做诊断、不承诺控糖或减肥效果。</p>
+</div>
+<script>
+"use strict";
+/* 食物库：[分类, 名称, 图标, 每100g千卡, 每100g蛋白质g, GI约值, 份量类型]
+   数值取常见食物成分表约值；肉蛋奶 GI 多为 0（几乎不升糖）。 */
+var PORTIONS={
+ bowl:[["一小碗",100],["一碗",200],["一大碗",300]],
+ bowlS:[["一小碗",150],["一碗",250],["一大碗",350]],
+ piece:[["一个",60],["两个",120],["三个",180]],
+ pieceL:[["一个",100],["两个",200],["三个",300]],
+ palm:[["一掌心",80],["一掌半",120],["两掌心",160]],
+ plate:[["一小盘",100],["一盘",200],["一大盘",300]],
+ cup:[["一小杯",150],["一杯",250],["一大杯",350]],
+ handful:[["一小把",20],["一把",40],["两把",60]],
+ spoon:[["一小份",30],["一份",60],["大份",100]]
+};
+var FOODS=[
+["主食","米饭","🍚",116,2.6,83,"bowl"],
+["主食","白粥","🥣",46,1.1,69,"bowlS"],
+["主食","馒头","🍞",223,7.0,85,"pieceL"],
+["主食","面条","🍜",110,3.5,55,"bowlS"],
+["主食","包子","🥟",227,6.0,70,"pieceL"],
+["主食","饺子","🥟",240,7.0,50,"plate"],
+["主食","玉米","🌽",112,4.0,55,"pieceL"],
+["主食","红薯","🍠",86,1.6,54,"pieceL"],
+["主食","土豆","🥔",77,2.0,78,"pieceL"],
+["主食","燕麦","🥣",389,16.9,55,"spoon"],
+["主食","全麦面包","🍞",247,13.0,69,"piece"],
+["主食","油条","🥖",388,6.9,75,"piece"],
+["肉蛋奶","鸡蛋","🥚",143,13.0,0,"piece"],
+["肉蛋奶","牛奶","🥛",54,3.0,27,"cup"],
+["肉蛋奶","酸奶","🍶",72,3.5,36,"cup"],
+["肉蛋奶","豆腐","⬜",76,8.0,15,"palm"],
+["肉蛋奶","豆浆","🥛",31,3.0,34,"cup"],
+["肉蛋奶","鸡胸肉","🍗",165,31.0,0,"palm"],
+["肉蛋奶","瘦猪肉","🥩",143,20.0,0,"palm"],
+["肉蛋奶","瘦牛肉","🥩",150,26.0,0,"palm"],
+["肉蛋奶","鱼肉","🐟",105,20.0,0,"palm"],
+["肉蛋奶","虾","🦐",99,24.0,0,"palm"],
+["肉蛋奶","排骨","🍖",278,16.0,0,"palm"],
+["肉蛋奶","火腿肠","🌭",212,14.0,0,"piece"],
+["蔬菜","青菜","🥬",13,1.5,15,"plate"],
+["蔬菜","西兰花","🥦",34,2.8,15,"plate"],
+["蔬菜","番茄","🍅",18,0.9,15,"pieceL"],
+["蔬菜","黄瓜","🥒",16,0.7,15,"pieceL"],
+["蔬菜","胡萝卜","🥕",41,0.9,39,"pieceL"],
+["蔬菜","茄子","🍆",25,1.0,15,"plate"],
+["蔬菜","豆角","🫛",31,2.0,30,"plate"],
+["蔬菜","菌菇","🍄",22,3.0,15,"plate"],
+["蔬菜","白菜","🥬",13,1.5,15,"plate"],
+["蔬菜","南瓜","🎃",26,1.0,75,"plate"],
+["水果","苹果","🍎",52,0.3,36,"pieceL"],
+["水果","香蕉","🍌",89,1.1,51,"pieceL"],
+["水果","橙子","🍊",47,0.9,43,"pieceL"],
+["水果","葡萄","🍇",69,0.7,53,"plate"],
+["水果","西瓜","🍉",30,0.6,72,"plate"],
+["水果","梨","🍐",57,0.4,38,"pieceL"],
+["水果","桃子","🍑",39,0.9,42,"pieceL"],
+["水果","芒果","🥭",60,0.8,51,"pieceL"],
+["饮品零食","可乐","🥤",42,0,63,"cup"],
+["饮品零食","奶茶","🧋",65,1.0,65,"cup"],
+["饮品零食","橙汁","🧃",45,0.7,50,"cup"],
+["饮品零食","啤酒","🍺",43,0.5,66,"cup"],
+["饮品零食","饼干","🍪",450,6.0,70,"spoon"],
+["饮品零食","巧克力","🍫",546,5.0,49,"spoon"],
+["饮品零食","花生","🥜",567,26.0,14,"handful"],
+["饮品零食","瓜子","🌻",584,19.0,25,"handful"],
+["饮品零食","蛋糕","🍰",350,6.0,67,"pieceL"],
+["饮品零食","薯片","🥔",536,7.0,75,"spoon"]
+];
+var CATS=["主食","肉蛋奶","蔬菜","水果","饮品零食"];
+
+/* ---------- 计算 ---------- */
+function calcNeeds(p){
+  var bmr=10*p.weight+6.25*p.height-5*p.age+(p.sex==="male"?5:-161);
+  var kcal=bmr*p.activity;
+  if(p.goal==="lose")kcal-=300;
+  if(p.goal==="gain")kcal+=300;
+  var floor=p.sex==="male"?1500:1200;
+  if(kcal<floor)kcal=floor;
+  kcal=Math.round(kcal/10)*10;
+  var perKg=p.goal==="lose"?1.6:p.goal==="gain"?1.8:1.2;
+  var protein=Math.round(p.weight*perKg);
+  var bmi=p.weight/Math.pow(p.height/100,2);
+  return{
+    kcal:kcal,protein:protein,bmi:Math.round(bmi*10)/10,
+    carbLow:Math.round(kcal*0.45/4),carbHigh:Math.round(kcal*0.60/4),
+    fatLow:Math.round(kcal*0.20/9),fatHigh:Math.round(kcal*0.30/9),
+    water:Math.round(p.weight*30/50)*50,
+    fiber:Math.max(20,Math.round(kcal*14/1000))
+  };
+}
+function vitaminRef(p){
+  var m=p.sex==="male",old=p.age>=65;
+  return[
+    ["维生素A",(m?770:660)+" 微克"],
+    ["维生素C","100 毫克"],
+    ["维生素D",(old?15:10)+" 微克（多晒太阳）"],
+    ["维生素E","14 毫克"],
+    ["维生素B1",(m?(old?1.3:1.4):(old?1.1:1.2))+" 毫克"],
+    ["维生素B2",(m?1.4:1.2)+" 毫克"],
+    ["钙","1000 毫克（牛奶、豆腐里多）"],
+    ["铁","12 毫克（瘦肉、动物血里多）"]
+  ];
+}
+function giInfo(gi){
+  if(gi<=55)return{t:"升糖慢",c:"low"};
+  if(gi<70)return{t:"升糖一般",c:"mid"};
+  return{t:"升糖快",c:"high"};
+}
+function foodNutri(idx,grams){
+  var f=FOODS[idx];
+  return{kcal:Math.round(f[3]*grams/100),protein:Math.round(f[4]*grams/100*10)/10,gi:f[5]};
+}
+
+/* ---------- 状态 ---------- */
+function $(id){return document.getElementById(id)}
+function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){alert("手机存不下了，请清空一些旧记录")}}
+function normalizeGoal(g){
+  if(g==="lose"||g==="减一点"||g==="减脂"||g==="减肥")return "lose";
+  if(g==="gain"||g==="增一点"||g==="增肌")return "gain";
+  return "keep";
+}
+var profile=load("pz_profile",null);
+if(profile&&profile.sex)profile.goal=normalizeGoal(profile.goal);
+var records=load("pz_records",{});
+var draft={sex:"",activity:0,goal:""};
+var selectedItems=[];           /* idx -> grams */
+var currentPhoto="";
+var currentMeal="午餐";
+var currentCat=CATS[0];
+function todayKey(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function defaultMeal(){var h=new Date().getHours();return h<10?"早餐":h<15?"午餐":h<21?"晚餐":"加餐"}
+
+/* ---------- 身材填写 ---------- */
+function bindChoice(rowId,key,conv){
+  var row=$(rowId);if(!row)return;
+  row.querySelectorAll(".choice").forEach(function(b){
+    b.onclick=function(){
+      row.querySelectorAll(".choice").forEach(function(x){x.classList.remove("on")});
+      b.classList.add("on");
+      draft[key]=conv?conv(b.dataset.v):b.dataset.v;
+    };
+  });
+}
+bindChoice("sexRow","sex");
+bindChoice("actCol","activity",parseFloat);
+bindChoice("goalRow","goal");
+$("inWeight").addEventListener("input",function(){
+  var w=parseFloat(this.value);
+  $("jinHint").textContent=w>0?("约 "+Math.round(w*2)+" 斤"):"1 公斤 = 2 斤";
+});
+$("saveProfile").onclick=function(){
+  var age=parseInt($("inAge").value,10),h=parseFloat($("inHeight").value),w=parseFloat($("inWeight").value);
+  if(!draft.sex){alert("请点一下：男还是女");return}
+  if(!(age>=18&&age<=110)){alert("年龄请填 18 到 110 之间");return}
+  if(!(h>=120&&h<=220)){alert("身高请填厘米，例如 165");return}
+  if(!(w>=30&&w<=200)){alert("体重请填公斤，例如 60");return}
+  if(!draft.activity){alert("请点一下平时活动多不多");return}
+  if(!draft.goal){alert("请点一下你的目标：减脂、保持还是增肌");return}
+  profile={sex:draft.sex,age:age,height:h,weight:w,activity:draft.activity,goal:normalizeGoal(draft.goal)};
+  save("pz_profile",profile);
+  showMain();
+  window.scrollTo(0,0);
+};
+$("editProfile").onclick=function(){
+  if(profile){
+    draft={sex:profile.sex,activity:profile.activity,goal:profile.goal};
+    $("inAge").value=profile.age;$("inHeight").value=profile.height;$("inWeight").value=profile.weight;
+    $("jinHint").textContent="约 "+Math.round(profile.weight*2)+" 斤";
+    [["sexRow",profile.sex],["actCol",String(profile.activity)],["goalRow",profile.goal]].forEach(function(pair){
+      $(pair[0]).querySelectorAll(".choice").forEach(function(b){
+        b.classList.toggle("on",b.dataset.v===pair[1]);
+      });
+    });
+  }
+  $("profileSec").classList.remove("hidden");
+  $("profileSec").scrollIntoView();
+};
+
+/* ---------- 每日目标与今日进度 ---------- */
+function renderTarget(){
+  var n=calcNeeds(profile);
+  $("tKcal").textContent=n.kcal;
+  $("tProtein").textContent=n.protein;
+  $("tWater").textContent=n.water;
+  var goalName=profile.goal==="lose"?"🔥 减脂目标：少吃约 300 千卡，蛋白质吃够保肌肉":
+    profile.goal==="gain"?"💪 增肌目标：多吃约 300 千卡，蛋白质拉满":
+    "⚖️ 保持目标：热量不增不减，蛋白质吃够";
+  $("goalLine").textContent=goalName;
+  var tip=n.bmi<18.5?"偏瘦，建议增肌多吃蛋白质":n.bmi<24?"体重正合适":n.bmi<28?"稍稍偏胖，减脂正合适":"偏胖，慢慢减、别饿着";
+  $("bmiLine").innerHTML="你的 BMI 是 <b>"+n.bmi+"</b>，"+tip;
+  var rows=[
+    ["碳水（主食里的能量）",n.carbLow+"–"+n.carbHigh+" 克"],
+    ["脂肪",n.fatLow+"–"+n.fatHigh+" 克"],
+    ["膳食纤维（蔬菜杂粮）",n.fiber+" 克"]
+  ].concat(vitaminRef(profile));
+  $("refTable").innerHTML=rows.map(function(r){
+    return "<tr><td>"+r[0]+"</td><td>"+r[1]+"</td></tr>";
+  }).join("");
+  return n;
+}
+function renderToday(){
+  var n=calcNeeds(profile);
+  var meals=records[todayKey()]||[];
+  var tk=0,tp=0;
+  meals.forEach(function(m){tk+=m.kcal;tp+=m.protein});
+  tp=Math.round(tp*10)/10;
+  $("todayKcal").textContent=tk;$("todayKcalGoal").textContent=n.kcal;
+  $("todayProtein").textContent=tp;$("todayProteinGoal").textContent=n.protein;
+  var kb=$("kcalBar"),pb=$("proteinBar");
+  kb.querySelector("i").style.width=Math.min(100,tk/n.kcal*100)+"%";
+  kb.classList.toggle("over",tk>n.kcal);
+  pb.querySelector("i").style.width=Math.min(100,tp/n.protein*100)+"%";
+  pb.classList.toggle("over",tp>n.protein*1.3);
+  var left=n.kcal-tk;
+  var pLeft=Math.round((n.protein-tp)*10)/10;
+  $("proteinPct").textContent="（已达 "+Math.round(tp/n.protein*100)+"%）";
+  var pTxt=pLeft>0?("蛋白质还差 "+pLeft+" 克"):"蛋白质已达标 💪";
+  if(meals.length===0)$("remainLine").textContent="今天还没记，先拍一餐吧";
+  else if(profile.goal==="gain"){
+    $("remainLine").textContent=(left>0?("增肌还差约 "+left+" 千卡"):"热量已达标")+" · "+pTxt;
+  }else if(profile.goal==="lose"){
+    $("remainLine").textContent=(left>0?("减脂还能吃约 "+left+" 千卡"):
+      left===0?"热量刚好用完":"已超 "+(-left)+" 千卡，明天主食少一点")+" · "+pTxt;
+  }else{
+    $("remainLine").textContent=(left>200?("今天还能吃约 "+left+" 千卡"):
+      left>=0?"今天吃得差不多了":"今天多吃了约 "+(-left)+" 千卡")+" · "+pTxt;
+  }
+  $("todayMeals").innerHTML=meals.map(function(m,i){
+    var items=m.items.map(function(it){
+      var g=giInfo(it.gi);
+      return '<div class="item">'+it.name+"（"+it.portion+"）热量 "+it.kcal+" 千卡 · 蛋白质 "+it.protein+' 克 · <span class="gi '+g.c+'">'+g.t+"</span></div>";
+    }).join("");
+    return '<div class="meal"><div class="hd"><span>'+m.meal+" "+m.time+'</span>'+
+      '<button class="del" data-del="'+i+'">删除</button></div>'+
+      (m.photo?'<img src="'+m.photo+'" alt="这一餐照片">':"")+items+
+      '<div class="nut" style="font-weight:800">这一餐共 <b>'+m.kcal+"</b> 千卡 · 蛋白质 <b>"+m.protein+"</b> 克</div></div>";
+  }).join("");
+  $("todayMeals").querySelectorAll("[data-del]").forEach(function(b){
+    b.onclick=function(){
+      if(!confirm("删掉这一餐记录吗？"))return;
+      var arr=records[todayKey()]||[];
+      arr.splice(parseInt(b.dataset.del,10),1);
+      records[todayKey()]=arr;save("pz_records",records);renderToday();
+    };
+  });
+}
+$("clearBtn").onclick=function(){
+  if(!confirm("清空今天全部记录吗？"))return;
+  if(!confirm("真的清空吗？删了找不回来"))return;
+  records[todayKey()]=[];save("pz_records",records);renderToday();
+};
+$("exportBtn").onclick=function(){
+  var meals=records[todayKey()]||[];
+  if(!meals.length){alert("今天还没有记录");return}
+  var lines=["餐次,时间,食物,份量,热量千卡,蛋白质克,升糖指数GI"];
+  meals.forEach(function(m){m.items.forEach(function(it){
+    lines.push([m.meal,m.time,it.name,it.portion,it.kcal,it.protein,it.gi].join(","));
+  })});
+  var text="﻿"+lines.join("\n");
+  var name="拍照看营养-"+todayKey()+".csv";
+  if(window.AndroidDownload&&window.AndroidDownload.saveFile){
+    window.AndroidDownload.saveFile(name,"text/csv",btoa(unescape(encodeURIComponent(text))));
+    alert("已保存到手机 Download 文件夹");
+  }else{
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([text],{type:"text/csv"}));
+    a.download=name;a.click();
+  }
+};
+
+
+/* ---------- 识别钥匙 ---------- */
+function getApiKey(){var k=load("pz_api_key","");return typeof k==="string"?k.trim():""}
+function renderKeyStatus(){
+var k=getApiKey();
+$("keyStatus").textContent=k?("✅ 钥匙已填好（尾号 "+k.slice(-4)+"），拍照就能自动认食物")
+:"还没填钥匙：填好后拍照自动认食物；不填也能自己点选";
+$("clearKeyBtn").style.display=k?"block":"none";
+}
+$("saveKeyBtn").onclick=function(){
+var k=$("keyInput").value.trim();
+if(k.length<10){alert("钥匙看起来太短，请把整串钥匙粘贴进来");return}
+save("pz_api_key",k);$("keyInput").value="";renderKeyStatus();
+alert("钥匙保存好了，现在拍照就能自动认食物");
+};
+$("clearKeyBtn").onclick=function(){
+if(!confirm("清除识别钥匙吗？清除后拍照要自己点选食物"))return;
+try{localStorage.removeItem("pz_api_key")}catch(e){}
+renderKeyStatus();
+};
+
+/* ---------- AI 识别（智谱视觉模型） ---------- */
+var AI_ENDPOINT="https://open.bigmodel.cn/api/paas/v4/chat/completions";
+var AI_MODELS=["glm-4.6v-flash","glm-4v-flash"];
+var aiSeq=0, aiPending={};
+window.__aiCallback=function(id,ok,status,body){
+var p=aiPending[id];if(!p)return;delete aiPending[id];
+p({ok:!!ok,status:status||0,body:body||""});
+};
+function aiPrompt(){
+var names=FOODS.map(function(f){return f[1]}).join("、");
+return "你是中国家常菜营养助手。看这张一餐饭的照片，认出每一种食物，估算每种大约多少克。"+
+"复合菜尽量拆开（例如番茄炒蛋拆成番茄和鸡蛋）。"+
+"食物名优先从这个名单里选最接近的："+names+"。名单里没有的就写真实名字。"+
+"只返回 JSON，不要解释、不要 markdown，格式："+
+'{"foods":[{"name":"米饭","grams":200,"confidence":0.9,"kcal100":116,"protein100":2.6,"gi":83}]}'+
+"。kcal100 是每100克千卡，protein100 是每100克蛋白质克数，gi 是升糖指数（肉蛋奶填0）。"+
+"不确定也要给最可能的结果，confidence 填 0 到 1。照片里没有食物就返回 {\"foods\":[]}。";
+}
+function aiPayload(model,base64){
+return JSON.stringify({model:model,temperature:0.1,messages:[{role:"user",content:[
+{type:"image_url",image_url:{url:"data:image/jpeg;base64,"+base64}},
+{type:"text",text:aiPrompt()}
+]}]});
+}
+function aiRequest(model,base64,key){
+var payload=aiPayload(model,base64);
+if(window.AndroidAI&&window.AndroidAI.recognize){
+return new Promise(function(resolve){
+var id="ai"+(++aiSeq);
+aiPending[id]=resolve;
+try{window.AndroidAI.recognize(id,key,payload)}
+catch(e){delete aiPending[id];resolve({ok:false,status:0,body:String(e)})}
+setTimeout(function(){
+if(aiPending[id]){delete aiPending[id];resolve({ok:false,status:0,body:"timeout"})}
+},65000);
+});
+}
+return fetch(AI_ENDPOINT,{method:"POST",
+headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+body:payload}).then(function(r){
+return r.text().then(function(t){return{ok:r.ok,status:r.status,body:t}});
+}).catch(function(e){return{ok:false,status:0,body:String(e)}});
+}
+function parseRecognitionContent(content){
+if(Array.isArray(content)){
+content=content.map(function(c){return c&&c.text?c.text:""}).join("");
+}
+if(typeof content!=="string")return null;
+var t=content.replace(/```json/gi,"").replace(/```/g,"").trim();
+var a=t.indexOf("{"),b=t.lastIndexOf("}");
+if(a<0||b<=a)return null;
+try{
+var obj=JSON.parse(t.slice(a,b+1));
+if(obj&&Array.isArray(obj.foods))return obj.foods;
+if(Array.isArray(obj))return obj;
+}catch(e){}
+return null;
+}
+function parseAiResponse(body){
+var data;
+try{data=JSON.parse(body)}catch(e){return null}
+var msg=data&&data.choices&&data.choices[0]&&data.choices[0].message;
+if(!msg)return null;
+return parseRecognitionContent(msg.content);
+}
+var FOOD_ALIASES={
+"白米饭":"米饭","大米饭":"米饭","米饭":"米饭","稀饭":"白粥","粥":"白粥",
+"炒鸡蛋":"鸡蛋","煎蛋":"鸡蛋","水煮蛋":"鸡蛋","煮鸡蛋":"鸡蛋","蛋":"鸡蛋",
+"炒青菜":"青菜","小白菜":"青菜","油菜":"青菜","生菜":"青菜","菠菜":"青菜",
+"猪肉":"瘦猪肉","红烧肉":"瘦猪肉","五花肉":"瘦猪肉","肉片":"瘦猪肉",
+"牛肉":"瘦牛肉","鸡肉":"鸡胸肉","鸡腿":"鸡胸肉","鸭肉":"鸡胸肉",
+"鱼":"鱼肉","清蒸鱼":"鱼肉","红烧鱼":"鱼肉","虾仁":"虾","大虾":"虾",
+"拉面":"面条","汤面":"面条","拌面":"面条","炒面":"面条","面":"面条",
+"土豆丝":"土豆","马铃薯":"土豆","番薯":"红薯","地瓜":"红薯",
+"西红柿":"番茄","豆制品":"豆腐","嫩豆腐":"豆腐","老豆腐":"豆腐",
+"馒头":"馒头","花卷":"馒头","肉包":"包子","菜包":"包子",
+"水饺":"饺子","蒸饺":"饺子","牛奶":"牛奶","豆奶":"豆浆",
+"米粥":"白粥","燕麦粥":"燕麦","面包":"全麦面包","吐司":"全麦面包"
+};
+function normName(n){return String(n||"").replace(/[\s·・,，。:：;；()（）\[\]]/g,"")}
+function matchFood(name){
+var n=normName(name);if(!n)return -1;
+if(FOOD_ALIASES[n])n=FOOD_ALIASES[n];
+var i;
+for(i=0;i<FOODS.length;i++)if(FOODS[i][1]===n)return i;
+for(i=0;i<FOODS.length;i++){
+var fn=FOODS[i][1];
+if(fn.indexOf(n)>=0||(n.indexOf(fn)>=0&&n.length-fn.length<=2))return i;
+}
+return -1;
+}
+function mapRecognizedFoods(list){
+var items=[],byIdx={};
+(list||[]).forEach(function(x){
+if(!x||!x.name)return;
+var grams=Math.round(parseFloat(x.grams)||100);
+if(grams<5)grams=5;if(grams>1000)grams=1000;
+var conf=parseFloat(x.confidence);if(!(conf>=0&&conf<=1))conf=0.7;
+var idx=matchFood(x.name);
+if(idx>=0){
+if(byIdx[idx]){byIdx[idx].grams+=grams;return}
+var f=FOODS[idx];
+var it={idx:idx,name:f[1],emoji:f[2],kcal100:f[3],protein100:f[4],gi:f[5],
+grams:grams,source:"ai",confidence:conf};
+byIdx[idx]=it;items.push(it);
+}else{
+items.push({idx:-1,name:String(x.name),emoji:"🍽️",
+kcal100:parseFloat(x.kcal100)||150,
+protein100:parseFloat(x.protein100)||5,
+gi:(x.gi===0||parseFloat(x.gi))?parseFloat(x.gi):50,
+grams:grams,source:"ai-est",confidence:conf});
+}
+});
+return items;
+}
+function classifyAiError(status,body){
+if(status===401||status===403)return "钥匙不对，请到上面「识别钥匙」检查一下是不是粘贴完整";
+if(status===429)return "识别的人太多、太忙了，等一会儿再拍，或先自己点选食物";
+if(status===0)return "没连上网，请检查网络；也可以先自己点选食物";
+return "这次没认出来，请换个角度再拍，或自己点选食物";
+}
+function setAiStatus(html,cls){
+var el=$("aiStatus");
+el.innerHTML=html;el.className="status"+(cls?" "+cls:"");
+el.classList.remove("hidden");
+}
+function recognizePhoto(base64){
+var key=getApiKey();
+if(!key){
+setAiStatus("📷 照片拍好了。先到上面填「识别钥匙」，以后拍照就能自动认食物；<br>这次请在下面点一点食物。","err");
+$("settingsSec").open=true;$("keySec").scrollIntoView();
+return;
+}
+setAiStatus('<span class="spin"></span>正在看照片，认一认有什么食物…');
+var attempt=function(mi){
+return aiRequest(AI_MODELS[mi],base64,key).then(function(r){
+var foods=r.ok?parseAiResponse(r.body):null;
+if(foods&&foods.length){
+var items=mapRecognizedFoods(foods);
+if(items.length){
+selectedItems=items;
+renderGrid();renderSelected();
+setAiStatus("✅ 认出来了！请看看对不对，不对可以改份量或删掉。","ok");
+$("selectedBox").scrollIntoView();
+return;
+}
+}
+if(mi+1<AI_MODELS.length)return attempt(mi+1);
+if(r.ok&&foods&&!foods.length){
+setAiStatus("没认出食物，请对准饭菜再拍一张，或在下面自己点选。","err");
+}else if(!(window.AndroidAI&&window.AndroidAI.recognize)&&r.status===0){
+setAiStatus("浏览器版连不上识别服务（跨域限制），请用安卓 APK 版拍照识别；这次先自己点选食物。","err");
+}else{
+setAiStatus(classifyAiError(r.status,r.body),"err");
+}
+});
+};
+attempt(0);
+}
+
+/* ---------- 拍照与点选 ---------- */
+$("cameraBtn").onclick=function(){$("cameraInput").click()};
+$("galleryBtn").onclick=function(){$("galleryInput").click()};
+function handlePhoto(input){
+var file=input.files&&input.files[0];
+if(!file)return;
+var reader=new FileReader();
+reader.onload=function(){
+var img=new Image();
+img.onload=function(){
+function shrink(max,q){
+var scale=Math.min(1,max/Math.max(img.width,img.height));
+var c=document.createElement("canvas");
+c.width=Math.max(1,Math.round(img.width*scale));
+c.height=Math.max(1,Math.round(img.height*scale));
+c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+return c.toDataURL("image/jpeg",q);
+}
+currentPhoto=shrink(480,0.6);
+var pv=$("photoPreview");pv.src=currentPhoto;pv.style.display="block";
+var recog=shrink(1024,0.8);
+recognizePhoto(recog.split(",")[1]||"");
+};
+img.src=reader.result;
+};
+reader.readAsDataURL(file);
+input.value="";
+}
+$("cameraInput").addEventListener("change",function(){handlePhoto(this)});
+$("galleryInput").addEventListener("change",function(){handlePhoto(this)});
+
+function renderMealRow(){
+  $("mealRow").querySelectorAll(".choice").forEach(function(b){
+    b.classList.toggle("on",b.dataset.v===currentMeal);
+    b.onclick=function(){currentMeal=b.dataset.v;renderMealRow()};
+  });
+}
+function renderTabs(){
+  $("catTabs").innerHTML=CATS.map(function(c){
+    return '<button class="tab'+(c===currentCat?" on":"")+'" data-cat="'+c+'">'+c+"</button>";
+  }).join("");
+  $("catTabs").querySelectorAll(".tab").forEach(function(b){
+    b.onclick=function(){currentCat=b.dataset.cat;renderTabs();renderGrid()};
+  });
+}
+function renderGrid(){
+  var html="";
+  FOODS.forEach(function(f,i){
+    if(f[0]!==currentCat)return;
+    var g=giInfo(f[5]);
+    html+='<button class="food'+(selectedItems.some(function(it){return it.idx===i})?" on":"")+'" data-i="'+i+'">'+
+      '<span class="e">'+f[2]+"</span>"+f[1]+
+      '<span class="m">每100克 '+f[3]+"千卡 · "+g.t+"</span></button>";
+  });
+  $("foodGrid").innerHTML=html;
+  $("foodGrid").querySelectorAll(".food").forEach(function(b){
+    b.onclick=function(){
+ var i=parseInt(b.dataset.i,10),f=FOODS[i];
+var pos=-1;
+selectedItems.forEach(function(it,j){if(it.idx===i)pos=j});
+if(pos>=0)selectedItems.splice(pos,1);
+else selectedItems.push({idx:i,name:f[1],emoji:f[2],kcal100:f[3],protein100:f[4],
+gi:f[5],grams:PORTIONS[f[6]][1][1],source:"manual",confidence:1});
+      renderGrid();renderSelected();
+    };
+  });
+}
+function itemNutri(it){
+return{kcal:Math.round(it.kcal100*it.grams/100),
+protein:Math.round(it.protein100*it.grams/100*10)/10,gi:it.gi};
+}
+function renderSelected(){
+var tk=0,tp=0,highNames=[];
+$("selectedBox").innerHTML=selectedItems.map(function(it,j){
+var nut=itemNutri(it),g=giInfo(it.gi);
+tk+=nut.kcal;tp+=nut.protein;
+if(it.gi>=70)highNames.push(it.name);
+var tag=it.source==="ai"?'<span class="tag">自动认的</span>':
+it.source==="ai-est"?'<span class="tag">自动认的·营养估算</span>':"";
+var unsure=(it.source!=="manual"&&it.confidence<0.5)?
+'<div class="hint" style="text-align:left">这个不太确定，请看看对不对</div>':"";
+var ports="";
+if(it.idx>=0){
+ports='<div class="port">'+PORTIONS[FOODS[it.idx][6]].map(function(p){
+return '<button data-j="'+j+'" data-g="'+p[1]+'" class="'+(p[1]===it.grams?"on":"")+'">'+p[0]+"<br>"+p[1]+"克</button>";
+}).join("")+"</div>";
+}
+return '<div class="sel"><div class="nm">'+it.emoji+" "+it.name+tag+"</div>"+unsure+ports+
+'<div class="adjust"><button data-adj="'+j+'" data-d="-25">− 少一点</button>'+
+'<button data-adj="'+j+'" data-d="25">＋ 多一点</button>'+
+'<button class="del2" data-delitem="'+j+'">删掉</button></div>'+
+'<div class="nut">约 <b>'+it.grams+'</b> 克 · 热量 <b>'+nut.kcal+"</b> 千卡 · 蛋白质 <b>"+nut.protein+
+'</b> 克 · <span class="gi '+g.c+'">'+g.t+" GI "+it.gi+"</span></div></div>";
+}).join("");
+$("selectedBox").querySelectorAll(".port button").forEach(function(b){
+b.onclick=function(){
+selectedItems[parseInt(b.dataset.j,10)].grams=parseInt(b.dataset.g,10);
+renderSelected();
+};
+});
+$("selectedBox").querySelectorAll("[data-adj]").forEach(function(b){
+b.onclick=function(){
+var it=selectedItems[parseInt(b.dataset.adj,10)];
+it.grams=Math.max(5,Math.min(1500,it.grams+parseInt(b.dataset.d,10)));
+renderSelected();
+};
+});
+$("selectedBox").querySelectorAll("[data-delitem]").forEach(function(b){
+b.onclick=function(){
+selectedItems.splice(parseInt(b.dataset.delitem,10),1);
+renderGrid();renderSelected();
+};
+});
+tp=Math.round(tp*10)/10;
+$("mealTotal").textContent=selectedItems.length?("这一餐共 "+tk+" 千卡 · 蛋白质 "+tp+" 克"):"";
+$("mealWarn").innerHTML=highNames.length?
+'<div class="warn">⚠️ '+highNames.join("、")+" 升糖快，少吃一点，搭配蔬菜一起吃更好。</div>":"";
+}
+$("addMealBtn").onclick=function(){
+if(!selectedItems.length){alert("请先拍照认食物，或点一点吃的食物");return}
+var items=selectedItems.map(function(it){
+var nut=itemNutri(it),label=it.grams+"克";
+if(it.idx>=0)PORTIONS[FOODS[it.idx][6]].forEach(function(p){
+if(p[1]===it.grams)label=p[0]+"（"+it.grams+"克）";
+});
+return{name:it.name,portion:label,grams:it.grams,kcal:nut.kcal,protein:nut.protein,gi:it.gi};
+});
+  var tk=0,tp=0;
+  items.forEach(function(it){tk+=it.kcal;tp+=it.protein});
+  var d=new Date();
+  var meal={meal:currentMeal,
+    time:(d.getHours()<10?"0":"")+d.getHours()+":"+(d.getMinutes()<10?"0":"")+d.getMinutes(),
+    photo:currentPhoto,items:items,kcal:tk,protein:Math.round(tp*10)/10};
+  var key=todayKey();
+  if(!records[key])records[key]=[];
+  records[key].push(meal);
+  save("pz_records",records);
+   selectedItems=[];currentPhoto="";$("aiStatus").classList.add("hidden");
+  $("photoPreview").style.display="none";
+  renderGrid();renderSelected();renderToday();
+  alert("记好了！这一餐 "+tk+" 千卡");
+  $("todaySec").scrollIntoView();
+};
+
+/* ---------- 启动 ---------- */
+function showMain(){
+  $("profileSec").classList.add("hidden");
+  ["todaySec","addSec","settingsSec"].forEach(function(id){$(id).classList.remove("hidden")});
+  currentMeal=defaultMeal();
+  renderTarget();renderKeyStatus();renderToday();renderMealRow();renderTabs();renderGrid();renderSelected();
+}
+if(profile&&profile.sex){showMain()}
+else{$("profileSec").classList.remove("hidden")}
+</script>
+</body>
+</html>
