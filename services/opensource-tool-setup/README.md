@@ -19,7 +19,7 @@
 
 rembg 2.0.100，1080×1920 图片批量约 1 秒/张（模型加载后）。主体完整保留、背景文字去除，复杂边缘有少量光晕。
 
-![rembg 抠图前后对比](before-after.jpg)
+![rembg 抠图前后对比](before-after.svg)
 
 ## 小白步骤要点（rembg）
 
